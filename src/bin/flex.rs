@@ -15,6 +15,14 @@ fn main() {
 
     let output = File::create("files/output.json").unwrap();
     serde_json::to_writer_pretty(output, &objects).unwrap();
+
+    // Verify num objects
+    let path = pathbuf.join("files/output.json");
+    let file = File::open(path).unwrap();
+    let reader = BufReader::new(file);
+    let value: Value = serde_json::from_reader(reader).unwrap();
+    let num_obj = value.as_array().unwrap().iter().len();
+    println!("Number of objects: {}", num_obj);
 }
 
 fn filter_active_users(pathbuf: &PathBuf, active_ids: HashSet<Uuid>) -> Vec<Value> {
@@ -23,12 +31,14 @@ fn filter_active_users(pathbuf: &PathBuf, active_ids: HashSet<Uuid>) -> Vec<Valu
     let reader = BufReader::new(file);
     let value: Value = serde_json::from_reader(reader).unwrap();
 
+    let mut total_prod_users = 0;
     let mut num_skipped_users = 0;
     let mut num_non_id_users = 0;
     let mut objects: Vec<Value> = Vec::new();
 
     if let Some(array) = value.as_array() {
         for obj in array {
+            total_prod_users += 1;
             let Some(user_id) = obj
                 .get("user_id")
                 .and_then(|id| id.as_str())
@@ -51,11 +61,12 @@ fn filter_active_users(pathbuf: &PathBuf, active_ids: HashSet<Uuid>) -> Vec<Valu
     println!(
         r#"
         List from Tore:
-            - users: {}
+            - total users: {}
+            - active users: {}
             - skipped users: {}
             - non id users: {}
         "#,
-        num_users, num_skipped_users, num_non_id_users
+        total_prod_users, num_users, num_skipped_users, num_non_id_users
     );
 
     objects
@@ -75,8 +86,9 @@ fn get_active_user_ids(pathbuf: &PathBuf) -> HashSet<Uuid> {
 
         match first_element {
             "duende_id" => continue,
+            "NULL"
             // Benjamins user id
-            "NULL" | "8b3d35da-a0be-41f1-a51b-98dee0df0cb9" => {
+            | "8b3d35da-a0be-41f1-a51b-98dee0df0cb9" => {
                 num_skipped_users += 1;
                 continue;
             }
@@ -100,7 +112,7 @@ fn get_active_user_ids(pathbuf: &PathBuf) -> HashSet<Uuid> {
     println!(
         r#"
         List from Jarle
-            - users: {}
+            - active users: {}
             - skipped users: {}
         "#,
         active_ids.len(),
