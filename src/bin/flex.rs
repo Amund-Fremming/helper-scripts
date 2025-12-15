@@ -1,5 +1,5 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs::File,
     io::{BufRead, BufReader},
     path::PathBuf,
@@ -23,6 +23,37 @@ fn main() {
     let value: Value = serde_json::from_reader(reader).unwrap();
     let num_obj = value.as_array().unwrap().iter().len();
     println!("Number of objects: {}", num_obj);
+
+    // Unique phone numbers
+    let mut unique = HashSet::new();
+    let mut duplicates = HashMap::new();
+    for obj in value.as_array().unwrap() {
+        let phone_number = {
+            let meta = obj.get("app_metadata").unwrap();
+            let phone = meta.get("phone_number").unwrap();
+            let v: String = serde_json::from_value(phone.clone()).unwrap();
+            v
+        };
+
+        if unique.contains(&phone_number) {
+            //println!("Duplicate phone number: {}", phone_number);
+            match duplicates.get_mut(&phone_number) {
+                Some(num) => *num += 1,
+                None => {
+                    duplicates.insert(phone_number, 1);
+                }
+            }
+            continue;
+        }
+
+        unique.insert(phone_number);
+    }
+
+    println!("Duplicates");
+    for (k, v) in duplicates {
+        println!("\t- {} {} times", k, v);
+    }
+    println!("Unique phone numbers: {}", unique.len());
 }
 
 fn filter_active_users(pathbuf: &PathBuf, active_ids: HashSet<Uuid>) -> Vec<Value> {
